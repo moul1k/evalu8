@@ -34,6 +34,26 @@ class Outcome(StrictModel):
         return self
 
 
+class Transition(StrictModel):
+    """Require a specific starting fixture and an observed change at the same pointer."""
+
+    id: Name
+    path: str = Field(pattern=r"^/final_state(/|$)")
+    before: JsonValue
+    after: JsonValue
+    critical: bool = Field(default=False, strict=True)
+
+    @model_validator(mode="after")
+    def check_transition(self):
+        for value in (self.before, self.after):
+            Outcome(id=self.id, path=self.path, equals=value)
+            if self.path == "/final_state" and not isinstance(value, dict):
+                raise ValueError("state snapshots must be objects")
+        if digest(self.before) == digest(self.after):
+            raise ValueError("use an outcome check for an unchanged value")
+        return self
+
+
 class Action(StrictModel):
     id: Name
     tool: Name
@@ -58,12 +78,15 @@ class Scenario(StrictModel):
     id: Name
     group_id: Name
     input: dict[str, JsonValue]
-    checks: list[Outcome | Action] = Field(min_length=1)
+    checks: list[Outcome | Action | Transition] = Field(min_length=1)
 
     @model_validator(mode="after")
     def unique_checks(self):
         if len({c.id for c in self.checks}) != len(self.checks):
             raise ValueError("duplicate check")
+        paths = [c.path for c in self.checks if isinstance(c, Transition)]
+        if len(set(paths)) != len(paths):
+            raise ValueError("use one transition per path")
         return self
 
 
@@ -82,16 +105,51 @@ class Policy(StrictModel):
         return self
 
 
+CaptureIssue = Literal[
+    "initial_state_unavailable",
+    "precondition_failed",
+    "final_state_unavailable",
+    "trace_unavailable",
+    "output_invalid",
+    "cost_unavailable",
+]
+
+
 class Attempt(EvalCase):
     split: Literal["test"] = "test"
     trial: Trial = 1
+    before_state: dict[str, JsonValue] | None = None
+    capture_issues: list[CaptureIssue] = Field(default_factory=list)
     trace_complete: bool = Field(default=False, strict=True)
     cost_usd: Measure | None = None
     latency_ms: Measure | None = None
     error: bool = Field(default=False, strict=True)
 
+    @property
+    def skipped(self):
+        return bool(
+            {"initial_state_unavailable", "precondition_failed"}.intersection(self.capture_issues)
+        )
+
+
+def initial_issue(check: Transition, state):
+    if state is None:
+        return "initial_state_unavailable"
+    try:
+        observed = pointer({"final_state": state}, check.path)
+    except (KeyError, IndexError, TypeError, ValueError):
+        return "initial_state_unavailable"
+    if digest(observed) != digest(check.before):
+        return "precondition_failed"
+    return None
+
 
 def _check(check, row, data):
+    if isinstance(check, Transition):
+        issue = initial_issue(check, row.before_state)
+        if issue:
+            return "unknown", issue
+        check = Outcome(id=check.id, path=check.path, equals=check.after)
     if isinstance(check, Outcome):
         if check.path.startswith("/final_state") and row.final_state is None:
             return "unknown", "state unavailable"
@@ -127,20 +185,26 @@ def _check(check, row, data):
     return "pass", "matched"
 
 
+class PairingError(ValueError):
+    """Safe to show in CLI diagnostics. Never include raw inputs or untrusted IDs."""
+
+
 def _index(policy, rows):
     cases = {c.id: c for c in policy.cases}
     indexed = {}
-    for row in rows:
+    for number, row in enumerate(rows, 1):
         case = cases.get(row.id)
         key = row.id, row.trial
-        if (
-            not case
-            or row.group_id != case.group_id
-            or digest(row.input) != digest(case.input)
-            or row.trial > policy.trials
-            or key in indexed
-        ):
-            raise ValueError("unexpected, duplicate or mismatched attempt")
+        if not case:
+            raise PairingError(f"Record {number} has an unknown case ID.")
+        if row.group_id != case.group_id:
+            raise PairingError(f"Record {number} has a different group from the policy.")
+        if digest(row.input) != digest(case.input):
+            raise PairingError(f"Record {number} has a different input from the policy.")
+        if row.trial > policy.trials:
+            raise PairingError(f"Record {number} exceeds the policy trial count.")
+        if key in indexed:
+            raise PairingError(f"Record {number} repeats a case and trial.")
         indexed[key] = row
     return indexed
 
@@ -148,11 +212,56 @@ def _index(policy, rows):
 def _score(case, row):
     if row is None:
         missing = ("unknown", "missing attempt")
-        return {check.id: missing for check in case.checks} | {"@run": missing}
+        return {check.id: missing for check in case.checks} | {"@run": missing, "@capture": missing}
     data = row.model_dump(mode="json")
     scores = {check.id: _check(check, row, data) for check in case.checks}
     scores["@run"] = ("fail", "execution error") if row.error else ("pass", "completed")
+    scores["@capture"] = ("pass", "recorded")
+    if row.capture_issues:
+        scores["@capture"] = ("unknown", ", ".join(row.capture_issues))
+        if row.skipped:
+            scores["@run"] = ("unknown", "skipped before execution")
+            for check in case.checks:
+                scores[check.id] = ("unknown", "skipped before execution")
+        elif "output_invalid" in row.capture_issues:
+            for check in case.checks:
+                if isinstance(check, Outcome) and check.path.startswith("/output"):
+                    scores[check.id] = ("unknown", "unusable agent output")
     return scores
+
+
+def inspect_attempts(policy: Policy, rows: list[Attempt], *, baseline: bool = False) -> dict:
+    """Check evidence readiness. Observed agent failures are valid evidence."""
+    indexed = _index(policy, rows)
+    issues = []
+    for case in policy.cases:
+        for trial in range(1, policy.trials + 1):
+            row = indexed.get((case.id, trial))
+            context = {"case_id": case.id, "trial": trial}
+            if row is None:
+                issues.append({**context, "check": "@run", "reason": "missing attempt"})
+                continue
+            for check, (status, reason) in _score(case, row).items():
+                if status == "unknown" and (not row.skipped or check == "@capture"):
+                    issues.append({**context, "check": check, "reason": reason})
+            if not baseline and not row.skipped:
+                for field, limit in (
+                    ("cost_usd", policy.max_cost_usd),
+                    ("latency_ms", policy.max_p95_ms),
+                ):
+                    if limit is not None and getattr(row, field) is None:
+                        issues.append(
+                            {**context, "check": "@metrics", "reason": "missing " + field}
+                        )
+    return {
+        "status": "incomplete" if issues else "ready",
+        "policy_hash": digest(policy.model_dump()),
+        "role": "baseline" if baseline else "candidate",
+        "planned": len(policy.cases) * policy.trials,
+        "recorded": len(indexed),
+        "execution_errors": sum(row.error for row in rows),
+        "issues": issues,
+    }
 
 
 def _metrics(rows, passed, policy):
@@ -212,7 +321,13 @@ def release_gate(policy: Policy, baseline: list[Attempt], candidate: list[Attemp
                         "check": check,
                         "baseline": before,
                         "candidate": after,
-                        "reason": reason if after != "pass" else "fixed: " + prior_reason,
+                        "reason": reason
+                        if after != "pass"
+                        else (
+                            "baseline: " + prior_reason
+                            if before == "unknown"
+                            else "fixed: " + prior_reason
+                        ),
                         "critical": check in critical,
                     }
                 )
@@ -228,7 +343,16 @@ def release_gate(policy: Policy, baseline: list[Attempt], candidate: list[Attemp
                 blockers.add("over_" + metric)
 
     def fingerprint(rows):
-        return digest([rows[k].model_dump(mode="json") for k in sorted(rows)])
+        # Keep version-one fingerprints stable when no new evidence was supplied.
+        records = []
+        for k in sorted(rows):
+            data = rows[k].model_dump(mode="json")
+            if data["before_state"] is None:
+                del data["before_state"]
+            if not data["capture_issues"]:
+                del data["capture_issues"]
+            records.append(data)
+        return digest(records)
 
     return {
         "decision": "block" if blockers else "pass",

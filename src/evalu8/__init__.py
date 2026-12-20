@@ -20,7 +20,8 @@ from agent_eval.runner import run
 from .feedback import FeedbackPlan, Revision, cycle, export_pair
 from .gaps import analyze_gaps, overall_bundle
 from .judge import JudgeAudit, audit_judges
-from .release import Attempt, Policy, release_gate
+from .recorder import Recorder, Trace
+from .release import Attempt, Policy, Scenario, Transition, inspect_attempts, release_gate
 
 __all__ = [
     "Attempt",
@@ -32,10 +33,14 @@ __all__ = [
     "JudgeAudit",
     "Judgment",
     "Policy",
+    "Recorder",
     "Revision",
     "RoutedEvaluator",
     "Rubric",
+    "Scenario",
     "Submission",
+    "Trace",
+    "Transition",
     "acapture",
     "analyze_gaps",
     "audit_judges",
@@ -44,6 +49,7 @@ __all__ = [
     "compare",
     "cycle",
     "export_pair",
+    "inspect_attempts",
     "load_bundle",
     "overall_bundle",
     "release_gate",

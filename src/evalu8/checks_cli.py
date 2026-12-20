@@ -1,6 +1,7 @@
 """Offline release checks and independent review packets."""
 
 import json
+from importlib.resources import files
 from pathlib import Path
 
 import typer
@@ -10,7 +11,7 @@ from agent_eval.review import export_review
 from pydantic import ValidationError
 
 from .gaps import analyze_gaps, overall_bundle
-from .release import Attempt, Policy, markdown, release_gate
+from .release import Attempt, PairingError, Policy, inspect_attempts, markdown, release_gate
 
 gaps = typer.Typer(no_args_is_help=True)
 
@@ -51,7 +52,9 @@ def _save(path, value):
 
 
 def _problem(exc):
-    if isinstance(exc, ValidationError):
+    if isinstance(exc, PairingError):
+        message = str(exc)
+    elif isinstance(exc, ValidationError):
         message = "Check required fields, types and uniqueness against the schema."
     elif isinstance(exc, FileExistsError):
         message = "Choose a new output path."
@@ -60,6 +63,65 @@ def _problem(exc):
     else:
         message = "Check input format, matched cases, trial numbers and reviewer identities."
     raise typer.BadParameter(message) from None
+
+
+def init(output: Path):
+    """Create an offline scheduling example in a new directory."""
+    template = files("evalu8").joinpath("starter.py").read_text(encoding="utf-8")
+    policy = Policy.model_validate(
+        {
+            "version": "schedule-v1",
+            "cases": [
+                {
+                    "id": "book-1",
+                    "group_id": "slot-1",
+                    "input": {"slot": "slot-1"},
+                    "checks": [
+                        {
+                            "id": "one-booking",
+                            "path": "/final_state/reservations",
+                            "before": 0,
+                            "after": 1,
+                            "critical": True,
+                        },
+                        {
+                            "id": "one-call",
+                            "tool": "reserve",
+                            "scope": "slot-1",
+                            "max_calls": 1,
+                            "critical": True,
+                        },
+                    ],
+                }
+            ],
+        }
+    )
+    try:
+        output.mkdir(parents=True, exist_ok=False)
+        _save(output / "policy.json", policy.model_dump(exclude_unset=True))
+        (output / "run.py").write_text(template, encoding="utf-8")
+        (output / ".gitignore").write_text("artifacts/\n*.jsonl\n.env\n", encoding="utf-8")
+    except OSError as exc:
+        _problem(exc)
+    typer.echo(f"Created {output}. From that directory run:")
+    typer.echo("python run.py baseline artifacts/baseline.jsonl")
+    typer.echo("python run.py duplicate artifacts/candidate.jsonl")
+    typer.echo("evalu8 preflight policy.json artifacts/candidate.jsonl")
+    typer.echo(
+        "evalu8 gate policy.json artifacts/baseline.jsonl artifacts/candidate.jsonl artifacts/check"
+    )
+    typer.echo("Expect complete evidence and a blocked duplicate booking.")
+
+
+def preflight(policy: Path, records: Path, *, baseline: bool = False):
+    """Check that a recording has enough evidence to score. Does not authorize release."""
+    try:
+        report = inspect_attempts(_read(policy, Policy), _attempts(records), baseline=baseline)
+    except (OSError, ValueError) as exc:
+        _problem(exc)
+    typer.echo(json.dumps(report, indent=2))
+    if report["issues"]:
+        raise typer.Exit(1)
 
 
 def gate(policy: Path, baseline: Path, candidate: Path, output: Path, policy_hash: str = ""):
@@ -104,17 +166,25 @@ def _bundle(cases, rubric):
 
 
 @gaps.command()
-def extract(source: Path, output: Path):
+def extract(source: Path, output: Path, *, include_before: bool = False):
     """Convert complete gate runs to private review JSONL. Includes raw case data."""
     try:
         rows = _attempts(source)
         if not rows or len({(r.id, r.trial) for r in rows}) != len(rows):
             raise typer.BadParameter("Expected unique case and trial pairs.")
-        if any(r.error or not r.trace_complete for r in rows):
+        if any(r.error or r.capture_issues or not r.trace_complete for r in rows):
             raise typer.BadParameter("Resolve errors and incomplete traces before exporting.")
+        if not include_before and any(r.before_state is not None for r in rows):
+            raise typer.BadParameter(
+                "Review the initial state for sensitive data, then use --include-before."
+            )
         with output.open("x", encoding="utf-8") as stream:
             for row in rows:
                 data = row.model_dump(include=set(EvalCase.model_fields))
+                if row.before_state is not None:
+                    data["tool_trace"].insert(
+                        0, {"type": "evalu8.initial_state", "state": row.before_state}
+                    )
                 data["id"] = f"{row.id}--trial-{row.trial}"
                 stream.write(EvalCase.model_validate(data).model_dump_json() + "\n")
     except (OSError, ValueError) as exc:

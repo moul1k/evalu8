@@ -11,12 +11,14 @@ from agent_eval.skill_adapters import CommandAgent, CommandProposer, invoke
 from agent_eval.skill_cli import command
 from pydantic import ValidationError
 
-from .checks_cli import gaps, gate, gate_schema, policy_digest
+from .checks_cli import gaps, gate, gate_schema, init, policy_digest, preflight
 from .feedback import FeedbackPlan, cycle, export_pair
 from .judge_cli import app as judge_app
 
 app = typer.Typer(no_args_is_help=True, help="Evaluate agent runs and test instruction changes.")
 app.command("gate")(gate)
+app.command("init")(init)
+app.command("preflight")(preflight)
 app.command("gate-schema")(gate_schema)
 app.command("policy-digest")(policy_digest)
 app.add_typer(gaps, name="gaps", help="Find missing criteria through independent human review.")
