@@ -4,6 +4,51 @@ An eval-first test bed for an agent that turns meeting transcripts into action i
 calendar events, decisions, and follow-ups. The agent is intentionally small; the
 benchmarking loop is the product.
 
+## Check an extraction offline
+
+After the [quick start](#quick-start), save the following object as
+`artifacts/candidate.json`. The ID deliberately differs from the reference.
+
+```json
+{
+  "action_items": [{
+    "id": "task-1",
+    "task": "Update the onboarding guide",
+    "evidence": "We need to update the onboarding guide."
+  }]
+}
+```
+
+```bash
+meeting-eval check actions-missing-owner artifacts/candidate.json
+```
+
+This should return `"passed": true`. Change the task to "Delete the onboarding guide"
+and run again. The command reports one missing and one extra action. Replace just
+the quote with invented text and the first item appears in `invalid_quote_indices`
+at index 0. Exit codes are 0 for a match, 1 for a mismatch, and 2 for invalid input.
+Use `--dataset path/to/cases.jsonl` for your own benchmark.
+
+The check compares all four output groups, ignoring IDs and item order. It preserves
+duplicates, ignores attendee order, collapses whitespace, and compares timezone-aware
+timestamps by instant. Every quote must be a nonempty substring of the transcript
+after whitespace normalization. A real quote can still be irrelevant, and a valid
+paraphrase can fail strict comparison. Use human review for those cases. This command
+runs independently of the historical ID-based scores in `benchmark`.
+
+## Where to work
+
+| Component | Entry points | Next test |
+| --- | --- | --- |
+| Extraction | `agent.py`, `schemas.py`, `prompts/agent_v1.txt` | A speaker corrects a date or withdraws an assignment. |
+| Regression checks | `content_checks.py`, `graders.py`, `data/benchmark.jsonl` | Compare paraphrases and unsupported claims against independent labels. |
+| Judge evaluation | `challenges.py`, `contracts.py`, `edge_cases.py` | Check false approvals for UTC rollover and missing tool evidence. |
+| Human review | `review.py`, `meta.py`, `reporting.py` | Measure agreement and retain unresolved cases for adjudication. |
+| Developer setup | `cli.py`, `pyproject.toml`, `.github/workflows/ci.yml` | Run the installed wheel outside the checkout with packaged prompts and data. |
+
+Python modules in this table live in `src/transcription_eval/`. Use an editable
+install for now. The default dataset and prompt currently live outside the package.
+
 ## Evaluate the evaluators
 
 The primary workflow now supports independent human annotation and evaluator

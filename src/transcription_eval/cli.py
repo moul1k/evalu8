@@ -1,18 +1,42 @@
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
 
 import typer
 
 from .agent import FixtureProvider, OpenAIProvider, load_cases
+from .content_checks import check_content
 from .meta_cli import app as meta_app
 from .runner import run_local
+from .schemas import MeetingOutput
 
 app = typer.Typer(no_args_is_help=True)
 app.add_typer(meta_app, name='meta')
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_DATASET = ROOT / "data" / "benchmark.jsonl"
+
+
+@app.command("check")
+def check_candidate(
+    case_id: str,
+    candidate: Path,
+    dataset: Path = typer.Option(DEFAULT_DATASET, exists=True, readable=True, dir_okay=False),
+) -> None:
+    """Check a MeetingOutput JSON file against one case offline, ignoring IDs."""
+    try:
+        case = next((c for c in load_cases(dataset) if c.id == case_id), None)
+        if case is None:
+            raise typer.BadParameter("Unknown case ID", param_hint="case_id")
+        output = MeetingOutput.model_validate_json(candidate.read_bytes())
+    except (OSError, ValueError):
+        typer.echo("Cannot read or validate dataset or candidate JSON.", err=True)
+        raise typer.Exit(2) from None
+    report = check_content(case, output)
+    typer.echo(json.dumps(report))
+    if not report["passed"]:
+        raise typer.Exit(1)
 
 
 @app.command('extract')
