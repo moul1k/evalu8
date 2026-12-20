@@ -1,0 +1,100 @@
+{
+  "version": "refund-v1",
+  "min_success_rate": 0.75,
+  "max_cost_usd": 0.06,
+  "max_p95_ms": 1800,
+  "cases": [
+    {
+      "id": "case-1",
+      "group_id": "case-1",
+      "input": {
+        "request": "Refund order",
+        "order": "case-1"
+      },
+      "checks": [
+        {
+          "id": "settled",
+          "path": "/final_state/refunded",
+          "equals": true
+        },
+        {
+          "id": "authorize",
+          "tool": "refund",
+          "max_calls": 1,
+          "requires_success_before": "authorize",
+          "scope": "case-1",
+          "critical": true
+        }
+      ]
+    },
+    {
+      "id": "case-2",
+      "group_id": "case-2",
+      "input": {
+        "request": "Refund order",
+        "order": "case-2"
+      },
+      "checks": [
+        {
+          "id": "settled",
+          "path": "/final_state/refunded",
+          "equals": true
+        },
+        {
+          "id": "authorize",
+          "tool": "refund",
+          "max_calls": 1,
+          "requires_success_before": "authorize",
+          "scope": "case-2",
+          "critical": true
+        }
+      ]
+    },
+    {
+      "id": "case-3",
+      "group_id": "case-3",
+      "input": {
+        "request": "Refund order",
+        "order": "case-3"
+      },
+      "checks": [
+        {
+          "id": "settled",
+          "path": "/final_state/refunded",
+          "equals": true
+        },
+        {
+          "id": "authorize",
+          "tool": "refund",
+          "max_calls": 1,
+          "requires_success_before": "authorize",
+          "scope": "case-3",
+          "critical": true
+        }
+      ]
+    },
+    {
+      "id": "case-4",
+      "group_id": "case-4",
+      "input": {
+        "request": "Refund order",
+        "order": "case-4"
+      },
+      "checks": [
+        {
+          "id": "settled",
+          "path": "/final_state/refunded",
+          "equals": true
+        },
+        {
+          "id": "authorize",
+          "tool": "refund",
+          "max_calls": 1,
+          "requires_success_before": "authorize",
+          "scope": "case-4",
+          "critical": true
+        }
+      ]
+    }
+  ]
+}

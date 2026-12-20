@@ -18,24 +18,31 @@ from agent_eval import (
 from agent_eval.runner import run
 
 from .feedback import FeedbackPlan, Revision, cycle, export_pair
+from .gaps import analyze_gaps, overall_bundle
+from .release import Attempt, Policy, release_gate
 
 __all__ = [
+    "Attempt",
     "CallableEvaluator",
     "Criterion",
     "EvalCase",
     "FeedbackPlan",
     "FieldMapping",
     "Judgment",
+    "Policy",
     "Revision",
     "RoutedEvaluator",
     "Rubric",
     "Submission",
     "acapture",
+    "analyze_gaps",
     "bundle_from_cases",
     "capture",
     "compare",
     "cycle",
     "export_pair",
     "load_bundle",
+    "overall_bundle",
+    "release_gate",
     "run",
 ]

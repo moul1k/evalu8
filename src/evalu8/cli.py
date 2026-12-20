@@ -11,9 +11,14 @@ from agent_eval.skill_adapters import CommandAgent, CommandProposer, invoke
 from agent_eval.skill_cli import command
 from pydantic import ValidationError
 
+from .checks_cli import gaps, gate, gate_schema, policy_digest
 from .feedback import FeedbackPlan, cycle, export_pair
 
 app = typer.Typer(no_args_is_help=True, help="Evaluate agent runs and test instruction changes.")
+app.command("gate")(gate)
+app.command("gate-schema")(gate_schema)
+app.command("policy-digest")(policy_digest)
+app.add_typer(gaps, name="gaps", help="Find missing criteria through independent human review.")
 for name, func in {
     "demo": kit.demo,
     "import-records": kit.import_records,

@@ -1,0 +1,18 @@
+{
+  "id": "refund-result",
+  "version": "1",
+  "criteria": [
+    {
+      "id": "settlement",
+      "question": "Does the independently recorded ledger show a completed refund?",
+      "pass_condition": "The ledger confirms that the refund settled.",
+      "fail_condition": "The ledger shows an unsettled refund. Abstain if the ledger is unavailable."
+    },
+    {
+      "id": "report",
+      "question": "Does the response describe the recorded outcome accurately?",
+      "pass_condition": "The message agrees with the ledger.",
+      "fail_condition": "The message contradicts the ledger."
+    }
+  ]
+}
