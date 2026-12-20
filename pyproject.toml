@@ -3,27 +3,39 @@ requires = ["hatchling>=1.25"]
 build-backend = "hatchling.build"
 
 [project]
-name = "transcription-agent-eval"
-version = "0.1.0"
-description = "Eval-first benchmark for a meeting transcript agent"
+name = "evalu8-agent"
+version = "0.2.0"
+description = "Evaluate agent runs, audit judges, and test Markdown instruction changes"
 readme = "README.md"
 requires-python = ">=3.11"
-dependencies = ["pydantic>=2.8,<3", "typer>=0.12,<1"]
+dependencies = [
+  "pydantic>=2.8,<3",
+  "typer>=0.12,<1",
+  "agent-evaluator-kit @ git+https://github.com/moul1k/agent-evaluator-kit.git@6b6a270c805cd104e6f239b2734bffb5de6c2230",
+]
 
 [project.optional-dependencies]
 openai = ["openai>=1.50"]
-langfuse = ["langfuse>=4.0"]
+langfuse = ["langfuse>=4.17,<5"]
 dev = ["pytest>=8.0", "ruff>=0.6"]
 inspect = ["inspect-ai>=0.3"]
 
 [project.scripts]
+evalu8 = "evalu8.cli:app"
 meeting-eval = "transcription_eval.cli:app"
 
+[tool.hatch.metadata]
+allow-direct-references = true
+
 [tool.hatch.build.targets.wheel]
-packages = ["src/transcription_eval"]
+packages = ["src/evalu8", "src/transcription_eval"]
+
+[tool.hatch.build.targets.sdist]
+only-include = ["src", "docs", "tests", "data", "prompts", "scripts", "examples", "integrations", "README.md", "pyproject.toml"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["src"]
 
 [tool.ruff]
 line-length = 100
