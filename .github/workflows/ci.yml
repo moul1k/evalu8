@@ -4,6 +4,37 @@ on:
   pull_request:
 
 jobs:
+  installed-cli:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      matrix:
+        python: ["3.11", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install the built package and its dependencies
+        run: |
+          python -m pip wheel --no-deps --wheel-dir dist .
+          python -m pip install dist/evalu8_agent-*.whl
+      - name: Run the offline CLI outside the source checkout
+        run: |
+          cd "$RUNNER_TEMP"
+          evalu8 init booking --demo
+          evalu8 dataset verify booking/artifacts/demo/snapshot
+          evalu8 feedback demo inventory
+          cat booking/artifacts/demo/duplicate-report/summary.md >> "$GITHUB_STEP_SUMMARY"
+          cat inventory/run/cross-grade.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-cli-reports-${{ matrix.python }}
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/booking/artifacts/demo/*-report/
+            ${{ runner.temp }}/inventory/run/cross-grade.md
   deterministic-evals:
     runs-on: ubuntu-latest
     steps:

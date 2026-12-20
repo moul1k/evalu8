@@ -4,13 +4,13 @@ build-backend = "hatchling.build"
 
 [project]
 name = "evalu8-agent"
-version = "0.2.0"
+version = "0.3.0"
 description = "Evaluate agent runs, audit judges, and test Markdown instruction changes"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
   "pydantic>=2.8,<3",
-  "typer>=0.12,<1",
+  "typer>=0.19,<1",
   "agent-evaluator-kit @ git+https://github.com/moul1k/agent-evaluator-kit.git@6b6a270c805cd104e6f239b2734bffb5de6c2230",
 ]
 
