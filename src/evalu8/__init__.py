@@ -19,6 +19,7 @@ from agent_eval.runner import run
 
 from .feedback import FeedbackPlan, Revision, cycle, export_pair
 from .gaps import analyze_gaps, overall_bundle
+from .judge import JudgeAudit, audit_judges
 from .release import Attempt, Policy, release_gate
 
 __all__ = [
@@ -28,6 +29,7 @@ __all__ = [
     "EvalCase",
     "FeedbackPlan",
     "FieldMapping",
+    "JudgeAudit",
     "Judgment",
     "Policy",
     "Revision",
@@ -36,6 +38,7 @@ __all__ = [
     "Submission",
     "acapture",
     "analyze_gaps",
+    "audit_judges",
     "bundle_from_cases",
     "capture",
     "compare",
