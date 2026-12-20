@@ -4,6 +4,8 @@ Evalu8 checks whether a change to an agent is safe to release under your policy.
 
 [Release tutorial](docs/release-checks.md) · [Research and architecture decisions](docs/research.md) · [Product pilot](docs/product-pilot.md)
 
+[Audit a judge with human reviewers](docs/judge-audit.md) · [Judge research and review economics](docs/judge-research.md)
+
 [Workflow and improvement priorities](docs/workflow.md) · [Feedback loop and adapters](docs/feedback.md) · [Inventory example](src/evalu8/inventory.py)
 
 ## Start locally
@@ -23,6 +25,15 @@ evalu8 gate examples/refunds/policy.json examples/refunds/baseline.jsonl example
 ```
 
 **Expected result — exit 1.** Inspect `artifacts/blocked/summary.md` for the exact regression. The example uses synthetic, offline data. The [tutorial](docs/release-checks.md) shows how to connect your own runs and use `evalu8 gaps` to separate possible rubric omissions from judge mistakes.
+
+## Check a judge with independent reviewers
+
+```bash
+evalu8 judge demo artifacts/refund-audit
+evalu8 judge budget --checks 2 --max-bad-pass-rate 0.05 --pass-fraction 0.8 --minutes-per-case 1.5 --diagnostic-limit 10
+```
+
+In the synthetic demo, both judges approve a refund with zero recorded credit. A random audit catches the shared mistake. Inspect `artifacts/refund-audit/resolved/report.json`. The budget command estimates how many clean approvals and reviewer hours a proposed audit needs. Follow the [review guide](docs/judge-audit.md) to run an offline panel on your own data.
 
 ## Audit a judge and test a skill
 

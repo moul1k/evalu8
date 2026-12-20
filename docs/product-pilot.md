@@ -1,5 +1,7 @@
 # A paid pilot for Evalu8
 
+**Revised buyer qualification.** Include [the cost of independent judge audits](judge-research.md#test-the-economics-before-writing-a-dashboard) in the calculations below. A buyer saving only $300 a month would lose money under the worked monthly review scenario. Measure the existing review workload and actual audit cadence before quoting a subscription.
+
 20 December 2026 · Proposed commercial experiment
 
 ## Choose one buyer and one decision

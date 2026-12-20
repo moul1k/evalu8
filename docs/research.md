@@ -2,6 +2,8 @@
 
 Research and engineering review · 20 December 2026
 
+The [judge and human review follow-up](judge-research.md) extends each stage below with implementation priorities, evidence on shared judge errors, reviewer independence and the cost of collecting enough labels. [Run the audit](judge-audit.md) using two independent reviewers and a referee.
+
 **Start with one failure that an existing score would allow through.** A refund agent can say the right thing and produce the right final balance while bypassing authorization. A grader that only checks the balance can agree perfectly with human graders applying the same narrow question. The missing question is the product problem.
 
 [Try the release check](release-checks.md) · [Pilot economics and validation plan](product-pilot.md) · [Current implementation](workflow.md)
