@@ -17,13 +17,16 @@ from agent_eval import (
 )
 from agent_eval.runner import run
 
+from .dataset import Allocation, Manifest, Origin, compare_versions
 from .feedback import FeedbackPlan, Revision, cycle, export_pair
 from .gaps import analyze_gaps, overall_bundle
 from .judge import JudgeAudit, audit_judges
 from .recorder import Recorder, Trace
 from .release import Attempt, Policy, Scenario, Transition, inspect_attempts, release_gate
+from .snapshots import audit_sample, build_dataset, verify_dataset
 
 __all__ = [
+    "Allocation",
     "Attempt",
     "CallableEvaluator",
     "Criterion",
@@ -32,6 +35,8 @@ __all__ = [
     "FieldMapping",
     "JudgeAudit",
     "Judgment",
+    "Manifest",
+    "Origin",
     "Policy",
     "Recorder",
     "Revision",
@@ -44,9 +49,12 @@ __all__ = [
     "acapture",
     "analyze_gaps",
     "audit_judges",
+    "audit_sample",
+    "build_dataset",
     "bundle_from_cases",
     "capture",
     "compare",
+    "compare_versions",
     "cycle",
     "export_pair",
     "inspect_attempts",
@@ -54,4 +62,5 @@ __all__ = [
     "overall_bundle",
     "release_gate",
     "run",
+    "verify_dataset",
 ]

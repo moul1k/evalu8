@@ -12,47 +12,19 @@ from pydantic import ValidationError
 
 from .gaps import analyze_gaps, overall_bundle
 from .release import Attempt, PairingError, Policy, inspect_attempts, markdown, release_gate
+from .storage import RecordError, read_lines
+from .storage import read as _read
+from .storage import save as _save
 
 gaps = typer.Typer(no_args_is_help=True)
 
 
-def _unique(pairs):
-    obj = dict(pairs)
-    if len(obj) != len(pairs):
-        raise ValueError("duplicate JSON key")
-    return obj
-
-
-def _parse(data, model):
-    return model.model_validate(json.loads(data, object_pairs_hook=_unique))
-
-
-def _read(path, model):
-    return _parse(path.read_bytes(), model)
-
-
 def _attempts(path):
-    rows = []
-    with path.open(encoding="utf-8-sig") as stream:
-        for n, line in enumerate(stream, 1):
-            if line.strip():
-                try:
-                    rows.append(_parse(line, Attempt))
-                except ValueError:
-                    raise typer.BadParameter(
-                        f"Invalid attempt on line {n} of {path.name}"
-                    ) from None
-    return rows
-
-
-def _save(path, value):
-    with path.open("x", encoding="utf-8") as stream:
-        json.dump(value, stream, indent=2, ensure_ascii=False, allow_nan=False)
-        stream.write("\n")
+    return list(read_lines(path, Attempt))
 
 
 def _problem(exc):
-    if isinstance(exc, PairingError):
+    if isinstance(exc, (PairingError, RecordError)):
         message = str(exc)
     elif isinstance(exc, ValidationError):
         message = "Check required fields, types and uniqueness against the schema."

@@ -12,12 +12,16 @@ from agent_eval.skill_cli import command
 from pydantic import ValidationError
 
 from .checks_cli import gaps, gate, gate_schema, init, policy_digest, preflight
+from .dataset_cli import app as dataset_app
 from .feedback import FeedbackPlan, cycle, export_pair
 from .judge_cli import app as judge_app
 
 app = typer.Typer(no_args_is_help=True, help="Evaluate agent runs and test instruction changes.")
 app.command("gate")(gate)
 app.command("init")(init)
+app.add_typer(
+    dataset_app, name="dataset", help="Freeze, verify and compare incident-aware datasets."
+)
 app.command("preflight")(preflight)
 app.command("gate-schema")(gate_schema)
 app.command("policy-digest")(policy_digest)
