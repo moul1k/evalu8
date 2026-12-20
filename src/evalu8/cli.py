@@ -15,9 +15,13 @@ from .checks_cli import gaps, gate, gate_schema, init, policy_digest, preflight
 from .dataset_cli import app as dataset_app
 from .feedback import FeedbackPlan, cycle, export_pair
 from .judge_cli import app as judge_app
+from .run_cli import app as runs_app
+from .run_cli import check
 
 app = typer.Typer(no_args_is_help=True, help="Evaluate agent runs and test instruction changes.")
 app.command("gate")(gate)
+app.command("check")(check)
+app.add_typer(runs_app, name="runs", help="Inspect, recover and export local run journals.")
 app.command("init")(init)
 app.add_typer(
     dataset_app, name="dataset", help="Freeze, verify and compare incident-aware datasets."

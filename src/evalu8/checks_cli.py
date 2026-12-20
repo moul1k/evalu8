@@ -5,7 +5,7 @@ from importlib.resources import files
 from pathlib import Path
 
 import typer
-from agent_eval import EvalCase, Submission, load_bundle
+from agent_eval import Submission, load_bundle
 from agent_eval.meta import digest
 from agent_eval.review import export_review
 from pydantic import ValidationError
@@ -152,13 +152,9 @@ def extract(source: Path, output: Path, *, include_before: bool = False):
             )
         with output.open("x", encoding="utf-8") as stream:
             for row in rows:
-                data = row.model_dump(include=set(EvalCase.model_fields))
-                if row.before_state is not None:
-                    data["tool_trace"].insert(
-                        0, {"type": "evalu8.initial_state", "state": row.before_state}
-                    )
-                data["id"] = f"{row.id}--trial-{row.trial}"
-                stream.write(EvalCase.model_validate(data).model_dump_json() + "\n")
+                stream.write(
+                    row.review_case(include_before=include_before).model_dump_json() + "\n"
+                )
     except (OSError, ValueError) as exc:
         _problem(exc)
     typer.echo(f"Exported {len(rows)} private review cases.")

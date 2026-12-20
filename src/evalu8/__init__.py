@@ -17,12 +17,14 @@ from agent_eval import (
 )
 from agent_eval.runner import run
 
+from .comparison import compare_runs, review_cases
 from .dataset import Allocation, Manifest, Origin, compare_versions
 from .feedback import FeedbackPlan, Revision, cycle, export_pair
 from .gaps import analyze_gaps, overall_bundle
 from .judge import JudgeAudit, audit_judges
 from .recorder import Recorder, Trace
 from .release import Attempt, Policy, Scenario, Transition, inspect_attempts, release_gate
+from .runs import Session, TrialContext, load_run, reconcile, run_status, run_suite
 from .snapshots import audit_sample, build_dataset, verify_dataset
 
 __all__ = [
@@ -43,9 +45,11 @@ __all__ = [
     "RoutedEvaluator",
     "Rubric",
     "Scenario",
+    "Session",
     "Submission",
     "Trace",
     "Transition",
+    "TrialContext",
     "acapture",
     "analyze_gaps",
     "audit_judges",
@@ -54,13 +58,19 @@ __all__ = [
     "bundle_from_cases",
     "capture",
     "compare",
+    "compare_runs",
     "compare_versions",
     "cycle",
     "export_pair",
     "inspect_attempts",
     "load_bundle",
+    "load_run",
     "overall_bundle",
+    "reconcile",
     "release_gate",
+    "review_cases",
     "run",
+    "run_status",
+    "run_suite",
     "verify_dataset",
 ]

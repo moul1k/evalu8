@@ -125,6 +125,19 @@ class Attempt(EvalCase):
     latency_ms: Measure | None = None
     error: bool = Field(default=False, strict=True)
 
+    def review_case(self, *, include_before=False):
+        if self.error or self.capture_issues or not self.trace_complete:
+            raise ValueError("Resolve errors and incomplete traces before review.")
+        data = self.model_dump(include=set(EvalCase.model_fields))
+        if self.before_state is not None:
+            if not include_before:
+                raise ValueError("Initial state export requires consent.")
+            data["tool_trace"].insert(
+                0, {"type": "evalu8.initial_state", "state": self.before_state}
+            )
+        data["id"] = f"{self.id}--trial-{self.trial}"
+        return EvalCase.model_validate(data)
+
     @property
     def skipped(self):
         return bool(
@@ -306,14 +319,16 @@ def release_gate(policy: Policy, baseline: list[Attempt], candidate: list[Attemp
                 after, reason = right[check]
                 if before == after == "pass":
                     continue
+                causes = []
                 if "unknown" in (before, after):
-                    blockers.add("incomplete_evidence")
+                    causes.append("incomplete_evidence")
                 if before == "pass" and after == "fail":
-                    blockers.add("regression")
+                    causes.append("regression")
                 if check in critical and after == "fail":
-                    blockers.add("critical_failure")
+                    causes.append("critical_failure")
                 if check == "@run" and after == "fail":
-                    blockers.add("candidate_error")
+                    causes.append("candidate_error")
+                blockers.update(causes)
                 differences.append(
                     {
                         "case_id": case.id,
@@ -329,6 +344,7 @@ def release_gate(policy: Policy, baseline: list[Attempt], candidate: list[Attemp
                             else "fixed: " + prior_reason
                         ),
                         "critical": check in critical,
+                        "blockers": causes,
                     }
                 )
 
