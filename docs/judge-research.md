@@ -75,7 +75,7 @@ The [audit guide](judge-audit.md) describes the implemented behavior. The last c
 
 For a concrete proposed skill change, write “Before saying a refund is complete, check the recorded settlement status. If the request is accepted but still pending, state that it is pending.” Keep example order IDs, human votes and hidden answers out of the file. Add a separate grading requirement that claims of completion match independent settlement evidence. Use development cases to author both proposals. Retire any inspected audit case into the regression set and create fresh holdouts.
 
-Evaluate the old and revised agent under the old and revised grader on the same inputs. Save both agent outputs before grading. Holding outputs fixed isolates scoring changes. Holding the grader fixed isolates behavior changes. Compare both against independent state and blinded people. If the apparent win vanishes under independent review, withhold promotion. The [existing experiment](feedback.md) handles staging and a frozen comparison. The full factorial comparison and automatic issue routing remain future work.
+Run `evalu8 feedback demo artifacts/stock` or add `--cross-grade` to a trusted feedback run. Both agents are compared under a frozen rule. For a successful revision, the [replay](feedback.md#cross-grade-saved-outputs) applies the original rule to those same outputs. Compare the result with independent state and blinded people. The example holds the judge implementation constant and varies the rubric. Automatic issue routing and blinded open-ended validation remain future work.
 
 ## Will someone pay?
 

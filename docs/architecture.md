@@ -1,5 +1,7 @@
 # Evalu8 from the first request to the next release
 
+[Run the 0.3.0 developer workflow](developer-guide.md) · [Field research and measured examples](field-review.md)
+
 Start with the [working first project](recording.md). Follow the same booking request through the system below. Each row names a decision, a developer-facing result and one improvement to test. The last column describes proposed work. The implementation today is a local Python toolkit and CLI.
 
 ## The user and the decision
@@ -45,7 +47,7 @@ This diagram shows how a team uses the parts. Today the deterministic gate can r
 | 02. Create a minimal project | Run `evalu8 init booking`. | Editable policy, runnable host and ignored local artifacts | Measure how long a new developer takes to change the example to their own agent. |
 | 03. Set expectations | Declare a start count of 0, end count of 1 and a single scoped call. | `Policy` with `Transition`, `Outcome` or `Action` checks | Add a policy linter. Reject contradictory end conditions before invoking a tool. |
 | 04. Freeze the comparison | Give the expected policy digest to trusted CI before testing. | `policy-digest` and `gate --policy-hash` | Bind dataset, tool schema, model and environment to a run manifest. Detect a changed fixture before comparing. |
-| 05. Identify the population | Choose incidents, ordinary traffic and boundary cases. Keep variants and repeated trials distinct. | Case ID, group ID, trial and split | Add a shared lineage index. Keep related tickets, retries and paraphrases on one side of the train/test boundary. |
+| 05. Identify the population | Separate incidents, input variants and trials. | `dataset build` assigns related cases together and preserves history. | Evaluate semantic similarity proposals on reviewer-confirmed collisions with missing source IDs. |
 
 ## Phase B · Capture and validate evidence
 
@@ -53,7 +55,7 @@ This diagram shows how a team uses the parts. Today the deterministic gate can r
 | --- | --- | --- | --- |
 | 06. Reset | The host creates an isolated calendar for this case and trial. | Fresh state in the starter | Provide reusable fixture adapters. A concurrent run must not see another run's writes. |
 | 07. Observe the start | Read and copy independent state before calling the agent. | `before_state` and starting-value validation | Attach resource revision and timestamp. Refuse a mismatched resource or stale revision. |
-| 08. Execute once | Pass a copy of the input. Keep expected results in the harness. | Output, elapsed time or execution error | Add durable attempt IDs and a start record. Simulate a crash between the write and the response. |
+| 08. Execute once | Pass a private copy of the input to the agent. Record intent before starting. | `run_suite` stores attempt IDs and results in a local SQLite journal. | Reconcile late external acknowledgements with actual provider-side idempotency keys. |
 | 09. Capture actions | The host logs ordered tool calls, scope, status and completeness. | `Trace` and `trace_complete` | Link requests to results by call ID. Detect missing, duplicate and reordered events. |
 | 10. Observe the end | Read the calendar again, even after an ordinary agent exception. | `final_state` and optional attempt cost | Add bounded settlement and reconciliation. A timeout followed by a late success must create no extra write. |
 | 11. Validate the recording | Match records to the plan and check available evidence. | `preflight` identifies missing trials, required state, traces and measurements | Produce a field-by-field import preview. Validate mappings and redact sensitive fields before saving. |
@@ -67,7 +69,7 @@ This diagram shows how a team uses the parts. Today the deterministic gate can r
 | 14. Define subjective criteria | Ask whether the agent explained a pending reservation clearly. | Versioned question, pass condition and fail condition | Add examples, applicability and an owner. A pending case must be scored differently from a settled one. |
 | 15. Select the evaluator | Prefer code for counts. Route language judgments to the appropriate scorer. | `RoutedEvaluator` and `run` produce submissions | Add a capability registry. Every criterion must have a scorer or an explicit escalation. |
 | 16. Test the judge | Check known failures, harmless variations and repeatability. | `audit`, `challenge` and `repeats` | Include order swaps and fluent but incorrect claims. Count missed errors per failure family. |
-| 17. Sample human review | Draw a random group sample before targeting disagreements and missing scores. | `judge budget` and `judge plan` | Stratify by workflow and risk. Keep sampling probabilities for any population estimate. |
+| 17. Sample human review | Select one item per family before judging. Draw random groups before targeting disagreements. | `runs review`, `dataset audit-sample`, `judge budget` and `judge plan` | Stratify by workflow and severity. Preserve inclusion probabilities for population estimates. |
 | 18. Establish a reference | Two people label independently. A referee can resolve specific binary disagreements. | `judge report` retains original agreement counts and unresolved cells | Authenticate reviewers and preserve appeal history. Block self-review. |
 | 19. Evaluate the questions | Compare a separate holistic review with detailed criteria. | `gaps` identifies possible omissions and overconstraints | Require one positive and one negative example per proposed question. |
 | 20. Evaluate the judge | Compare individual decisions, abstentions, missed failures and shared mistakes. | `compare` and `judge report` | Compare old and new graders on exactly the same resolved outputs. Preserve paired uncertainty by group. |
@@ -78,15 +80,15 @@ This diagram shows how a team uses the parts. Today the deterministic gate can r
 | --- | --- | --- | --- |
 | 21. Diagnose | Decide whether a failure belongs to the agent, policy, recorder, judge or rubric. | Human triage from reports | Record a cause and owner linked to the exact check. Avoid duplicate issues for repeated trials. |
 | 22. Change one component | Revise a question on discovery examples or propose a targeted skill edit on development cases. | `feedback run` stages a revision and Markdown diff | Separate change requests by component. Reject leaked test answers and expanded permissions. |
-| 23. Compare again | Keep the rubric fixed during agent comparison. Evaluate on fresh held-out tasks. | Per-trial fixes and regressions under the feedback experiment | Cross both agents with both judge versions. Withhold promotion if only the more lenient judge shows improvement. |
-| 24. Decide and publish | Inspect critical failures, uncertainty, missing observations, cost and latency. Review the diff before export. | `gate` and `feedback export` are independent operations | Link approvals, CI decision, exported version and rollback target. Simulate restoring the previous pair. |
+| 23. Compare again | Keep the rubric fixed during the agent comparison. Re-evaluate the same outputs under the original rubric. | `feedback run --cross-grade` reports both agents under both rubric versions. | Estimate grader noise with repeats and use independently adjudicated open-ended references. |
+| 24. Decide and publish | Inspect critical failures, missing observations, cost and latency. | `check` writes HTML, Markdown, JSON and JUnit. `feedback export` remains independent and requires explicit review. | Link approvals, the CI decision and a rollback target. Simulate restoring the prior pair. |
 | 25. Monitor | Repeat audits on fresh windows and turn verified incidents into regression cases. | Operator reruns the CLI and retains prior reports | Schedule a shadow run, alert on drift and restore human review on unreliable checks. Measure confirmed escapes. |
 
 ## What to build next and why
 
-**Next increment — dataset identity and split integrity.** A perfect evaluation on one scheduled slot says little about another customer. A small dataset can also look large when retries and paraphrases are counted as independent successes. Start with a local manifest that records the case's origin, parent incident, grouping rule and split. Keep raw evidence in the customer's environment. Use an opaque source ID. Print collisions and explain each assignment. Fail on confirmed leakage. Ask people to resolve uncertain similarities.
+**Dataset identity and split integrity.** The new manifest tracks case, input, group and source identity across linked versions. Linked aliases are retained even after a case is removed. A collision across splits stops the build. The following table summarizes the contract. The next challenge is detecting related incidents that lack shared identifiers.
 
-| Fixture for the next increment | Required behavior |
+| Fixture | Required behavior |
 | --- | --- |
 | Five retries of one order and two reworded variants with the same incident ID | One independent group in one split. Preserve every attempt. |
 | Two unrelated incidents with identical wording | Flag the collision. Preserve both origins for review. |
@@ -94,7 +96,7 @@ This diagram shows how a team uses the parts. Today the deterministic gate can r
 | Tomorrow's file includes new records in a different order | Keep existing assignments stable and produce a reproducible manifest. |
 | The input contains customer details | Collision diagnostics contain only opaque references and reasons. |
 
-**Then improve execution recovery.** Add an append-only local attempt log and a reconciliation path for interrupted writes. Keep that log separate from the model prompt. Test process interruption, delayed acknowledgement and concurrent trials before adding a hosted scheduler.
+**Execution recovery.** The local journal can resume a partial batch and requires explicit reconciliation for uncertain writes. The next test should include a live sandbox with provider idempotency keys, eventual consistency and concurrent workers. Keep a single writer per directory today.
 
 **Commercial checkpoint.** Keep the SDK, contracts and local checks usable offline. Test whether teams can reproduce a real defect, add it to CI and use the check again without help. Track setup minutes, time spent reviewing, false release blocks, confirmed failures found and cost per verified outcome. A managed product becomes worth testing when several people repeatedly coordinate decisions across releases. Begin with reviewer assignments and approval history that refer back to customer-held evidence. Defer hosted raw trace storage until customers establish a need.
 

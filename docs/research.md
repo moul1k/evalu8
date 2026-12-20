@@ -1,5 +1,7 @@
 # What Evalu8 should measure before a team ships an agent
 
+The [0.3.0 follow-up](field-review.md) connects developer workflows and current lab guidance to the [implemented CLI](developer-guide.md). It includes results from 2,000 local attempts and the inventory cross-grading experiment.
+
 Research and engineering review · 20 December 2026
 
 The [judge and human review follow-up](judge-research.md) extends each stage below with implementation priorities, evidence on shared judge errors, reviewer independence and the cost of collecting enough labels. [Run the audit](judge-audit.md) using two independent reviewers and a referee.

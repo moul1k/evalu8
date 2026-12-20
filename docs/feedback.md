@@ -97,9 +97,23 @@ evalu8 feedback run fresh-plan.json artifacts/versions/v2 artifacts/run-03 @adap
 
 The exported directory contains only the revised Markdown, `rubric.json` and `manifest.json`. The next cycle loads this pair as its baseline. Provide the same rubric and criterion IDs in your new plan. The stored rubric supersedes the plan's text. Use fresh reserved controls and test groups with new inputs. Prior inputs and group IDs are tracked by digest within that lineage. This checks exact reuse, not paraphrases or unrelated branches. Keep the original pair to roll back. For a single-file update, the separate `evalu8 improve apply TARGET RUN/skill` and `evalu8 improve rollback TARGET RUN/skill` commands check the target and file hashes. They only update Markdown.
 
+## Cross-grade saved outputs
+
+The offline inventory demo now includes a second grading pass. Run `evalu8 feedback demo artifacts/stock`. Read `artifacts/stock/run/cross-grade.md` beside `cross-grade.json`.
+
+For your own adapters add `--cross-grade` to the `feedback run` command. A run with a changed rubric that reaches `review` already contains baseline and candidate outputs graded under the revised rule. Evalu8 checks each saved batch against the frozen rubric, input and task identities. It reuses the same judge implementation with the original rule on those exact outputs. This adds judge calls only. If the rubric was unchanged, the report records a skip. An incomplete or nonbinary replay blocks the requested experiment. Experiments that stop early do not open additional test cases.
+
+The report counts approvals, wrong approvals and wrong rejections relative to the authored exact answers. `candidate_minus_baseline` is a difference in counts within a split. `direction_changed` means one rubric showed a positive candidate gain and the other did not. A reversal is a reason to inspect the original grading rule. It cannot establish that an LLM grader is generally trustworthy. Hold the model configuration fixed and repeat unstable graders. The [separate four-arm intervention study](workflow.md#first-comparative-study) would vary how the skill is written.
+
+### Protect the feedback partitions
+
+Optionally pass `--snapshot PATH --expected-hash HASH` from [a frozen dataset](developer-guide.md#attach-origins-splits-and-tags). Every feedback row must match a snapshot member by ID, input, group and split. The original control convention places both editor and reserved examples in discovery. The binder checks them as separate roles and also checks development and test. A shared family across roles or a previously seen reserved or test family stops the run before adapter calls. A snapshot binds identity and membership. Expected answers and evaluation controls are still authored separately in the plan.
+
+A version exported after a snapshot-bound run requires a snapshot on continuation. Use `--previous` when building its successor so history covers prior inputs and aliases. Preserve each earlier snapshot, protect the digest separately and use fresh controls and held-out tasks. Local history cannot detect an unrelated lineage that changes every identifier and paraphrases inputs.
+
 ## Operating limits
 
-- One rubric revision and one candidate per run. The maximum planned adapter calls are twice the number of discovery and reserved examples combined, plus four times tasks times trials, plus two editor calls. Set `--max-calls`, `--trials` and `--timeout` explicitly when needed. External process costs are outside this bound.
+- One rubric revision and one candidate per run. With D discovery controls, R reserved controls, N tasks and T trials, the worst-case budget is `2 × (D + R) + 4 × N × T + 2` adapter calls. With `--cross-grade` replace 4 by 6. The inventory demo reserves 54 calls at one trial. Calls inside a provider adapter, tokens and external spend are outside this bound.
 - The general runner accepts multiple criteria. This experiment deliberately keeps one criterion aligned with an exact JSON reference. A judge abstention on a task blocks the experiment. For creative or ambiguous answers, use independent review before treating a difference as a defect.
 - Feedback adapters run with a reduced environment and fresh working folders. They retain ordinary host access. Use trusted programs, mock external writes and isolate untrusted agents. Never put credentials into command arguments or plans.
 - Treat proposed instructions as untrusted. The example stages and executes the candidate before final review. Use a restricted worker with no irreversible tools. The marker boundary limits edited bytes and cannot enforce runtime policy.

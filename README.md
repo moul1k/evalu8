@@ -2,7 +2,26 @@
 
 Evalu8 checks whether a change to an agent is safe to release under your policy. It compares recorded outcomes and tool calls, helps reviewers find missing rubric questions, and tests proposed Markdown instruction changes.
 
-[Start with a booking agent](docs/recording.md) · [Walk through the architecture step by step](docs/architecture.md)
+## Start locally
+
+Install from a checkout with Python 3.11+ and Git. This repository currently uses a [pinned Git dependency](https://github.com/moul1k/agent-evaluator-kit/tree/6b6a270c805cd104e6f239b2734bffb5de6c2230). The example runs offline after installation.
+
+```bash
+python -m pip install .
+evalu8 init booking --demo
+```
+
+Open `booking/artifacts/demo/duplicate-report/report.html`. The agent answers “Booked.” but creates two reservations. Inspect the failing checks, then open `fixed-report/report.html` in the same demo folder. Use the generated `run.py` and `policy.json` to try your own agent.
+
+[Developer guide](docs/developer-guide.md) · [First project explained](docs/recording.md) · [Architecture](docs/architecture.md) · [Research and benchmarks](docs/field-review.md)
+
+| Developer task | Start here |
+| --- | --- |
+| Keep related cases out of different splits | `evalu8 dataset build`, `verify` and `diff` |
+| Resume interrupted batches without repeating uncertain writes | `run_suite` and `evalu8 runs status` |
+| Compare journals or saved attempts | `evalu8 check` writes offline HTML, Markdown, JUnit and JSON |
+| Evaluate an evaluator with independent human review | `evalu8 runs review` then `evalu8 judge plan` |
+| Check whether a rubric change altered a skill comparison | `evalu8 feedback run --cross-grade` |
 
 [Release tutorial](docs/release-checks.md) · [Research and architecture decisions](docs/research.md) · [Product pilot](docs/product-pilot.md)
 
@@ -10,9 +29,9 @@ Evalu8 checks whether a change to an agent is safe to release under your policy.
 
 [Workflow and improvement priorities](docs/workflow.md) · [Feedback loop and adapters](docs/feedback.md) · [Inventory example](src/evalu8/inventory.py)
 
-## Start locally
+## Develop from source
 
-Use Python 3.11 or newer and Git. From the repository root, activate a virtual environment and run the following commands. Installation fetches a [pinned revision of Agent Evaluator Kit](https://github.com/moul1k/agent-evaluator-kit/tree/6b6a270c805cd104e6f239b2734bffb5de6c2230). The demos run offline without API keys. Use fresh output directories for each run.
+From a fresh checkout, activate a virtual environment and install the development dependencies. The manual example below uses a separate directory from the quick start.
 
 ```bash
 python -m pip install -e ".[dev]"
@@ -22,8 +41,8 @@ python -m pytest -q
 Create a small editable project, then compare two agents that both say the booking succeeded. The candidate actually creates two reservations.
 
 ```bash
-evalu8 init booking
-cd booking
+evalu8 init manual-booking
+cd manual-booking
 python run.py baseline artifacts/baseline.jsonl
 python run.py duplicate artifacts/candidate.jsonl
 evalu8 preflight policy.json artifacts/candidate.jsonl
