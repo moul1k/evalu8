@@ -1,5 +1,7 @@
 # How Evalu8 measures and improves an agent
 
+For the complete sequence, see the [architecture walkthrough](architecture.md). The [first-run tutorial](recording.md) covers the release contract, recording a real change and validating the evidence before scoring.
+
 For the research behind each stage, read [the evidence and design review](research.md). The [release tutorial](release-checks.md) demonstrates the independent release gate and two-panel review workflow.
 
 Start with a decision you would change based on the results. For a refund agent, the decision might be whether to ship a new instruction that says to verify settlement before promising success. Three independent questions follow.
@@ -41,7 +43,7 @@ The diagram describes the improvement experiment. For saved agent outputs, stop 
 
 | Stage | Current behavior | Where it can fail | Next improvement and acceptance test |
 | --- | --- | --- | --- |
-| 1. Capture | `capture`, `acapture`, JSONL and field mappings normalize inputs, arbitrary outputs, trace events and optional final state. | A tool request can look like a completed action. | Capture before and after state from an independent recorder. A timed-out refund must stay unresolved until verified. |
+| 1. Capture | `Recorder` validates starting conditions, observes before and after state, and records tool evidence. `preflight` checks release recordings. Basic `capture` and `acapture` remain available for generic cases. | A delayed settlement can arrive after the final read. | Add durable attempt IDs and reconciliation. A timed-out refund must never trigger a blind retry. |
 | 2. Define cases | Case IDs identify attempts. Group IDs bind variants to an input and split. Exact duplicate inputs cannot cross splits. | Paraphrases and cases from the same customer can leak between splits. | Add lineage keys and a similarity report. Test renamed and paraphrased duplicates. |
 | 3. Write the rubric | Versioned criteria contain a question, pass rule and fail rule. | A compound question hides which obligation failed. | Separate authorization, execution, result and communication. Have reviewers find important defects missing from every question. |
 | 4. Route checks | Use deterministic checks for verifiable facts, external judges for subjective criteria, and independent human review. | A numeric checker ignores most wording. A revised prompt alone cannot change deterministic logic. | Maintain a criterion-to-checker capability map. Verify that each checker changes its verdict on a relevant counterexample. |

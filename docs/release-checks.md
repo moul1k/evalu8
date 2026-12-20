@@ -20,10 +20,13 @@ Expect exit **0** and four successes. The only difference between the two candid
 
 ## Write a policy
 
+New to Evalu8? Start with the [booking tutorial](recording.md) to run a real state transition in an isolated fixture. Run `evalu8 preflight policy.json records.jsonl` to check whether evidence is complete. Use `--baseline` for baseline measurements. The gate always rechecks the supplied records.
+
 Use [the example](../examples/refunds/policy.json) and `evalu8 gate-schema`. Each scenario fixes the input, case ID, group ID and required checks. Keep policy files outside agent control. The release policy is deterministic and separate from the model judge rubric.
 
 | Check | How it works | Important limit |
 | --- | --- | --- |
+| Transition | Set a pointer under `/final_state` with `before` and `after`. Compare the same field in `before_state` and `final_state`. | Wrong starting state or missing evidence blocks as unknown. A wrong observed end after a valid start fails. Use the recorder to skip execution on an invalid starting state. |
 | Outcome | Set `path` to a JSON pointer rooted at `/output` or `/final_state` and specify `equals`. Order of object keys is irrelevant. Boolean, numeric and string representations are distinct. | Missing state evidence blocks. An absent output field fails. A present null is an explicit value. Read state independently of the agent. |
 | Action count | Supply `tool`, `min_calls` and optionally `max_calls`. Both limits at zero forbid the tool. | Counts attempts, including errors. Bound duplicates separately from verifying final settlement. |
 | Prerequisite | Supply `requires_success_before` and a resource `scope`. Each checked call must be preceded by a matching prerequisite whose latest status in that scope is `ok`. Unrelated reads may occur between them. | Require a trusted, complete, ordered recording. The rule checks a declared scope. It cannot verify an approval token, timestamp or operator identity. A scoped rule rejects writes to other resources. |
@@ -35,7 +38,7 @@ Use [the example](../examples/refunds/policy.json) and `evalu8 gate-schema`. Eac
 Start with [one JSONL file per version](../examples/refunds/candidate.jsonl). Export from the host application. Keep task labels, assertions and authorization policy away from the agent.
 
 - Use the same `id`, `group_id` and input as in the policy. Use one-based `trial` numbers through `trials` inclusive. The default is one. For a fair trial, reset external state and pin tool fixtures, runtime limits and seeds where available.
-- Record the agent's arbitrary JSON `output`, independently captured `final_state`, ordered `tool_trace`, `cost_usd` and `latency_ms`. Use `error: true` and a null output if execution failed. Candidate errors block. Set `trace_complete: true` only when the entire sequence was captured. A truncated trace cannot prove a forbidden action never occurred.
+- Record the agent's arbitrary JSON `output`, independently captured `before_state` and `final_state` as needed, ordered `tool_trace`, `cost_usd` and `latency_ms`. Use `error: true` and a null output if execution failed. Candidate errors block. Set `trace_complete: true` only when the entire sequence was captured. A truncated trace cannot prove a forbidden action never occurred.
 - Use opaque case, group, policy and check IDs. Normalize tool names and choose scopes that bind the action to its resource. For MCP, map both protocol errors and tool results with `isError: true` to unsuccessful events. A successful RPC alone does not establish business approval. Apply the application's authorization semantics before assigning `status: "ok"`.
 - Never infer state from the answer. For a refund, query an isolated ledger fixture after execution. For a coding agent, inspect the working tree and run independent tests. For scheduling, query the calendar fixture for duplicates and attendees.
 - A missing planned attempt on either side blocks the release. Duplicate, unknown, mismatched or out-of-range attempts invalidate the input. `min_success_rate` defaults to 1.0. With a lower floor, an existing noncritical failure can persist. Each successful attempt must pass all of its checks.

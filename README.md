@@ -2,6 +2,8 @@
 
 Evalu8 checks whether a change to an agent is safe to release under your policy. It compares recorded outcomes and tool calls, helps reviewers find missing rubric questions, and tests proposed Markdown instruction changes.
 
+[Start with a booking agent](docs/recording.md) · [Walk through the architecture step by step](docs/architecture.md)
+
 [Release tutorial](docs/release-checks.md) · [Research and architecture decisions](docs/research.md) · [Product pilot](docs/product-pilot.md)
 
 [Audit a judge with human reviewers](docs/judge-audit.md) · [Judge research and review economics](docs/judge-research.md)
@@ -15,6 +17,24 @@ Use Python 3.11 or newer and Git. From the repository root, activate a virtual e
 ```bash
 python -m pip install -e ".[dev]"
 python -m pytest -q
+```
+
+Create a small editable project, then compare two agents that both say the booking succeeded. The candidate actually creates two reservations.
+
+```bash
+evalu8 init booking
+cd booking
+python run.py baseline artifacts/baseline.jsonl
+python run.py duplicate artifacts/candidate.jsonl
+evalu8 preflight policy.json artifacts/candidate.jsonl
+evalu8 gate policy.json artifacts/baseline.jsonl artifacts/candidate.jsonl artifacts/check
+```
+
+Expect `ready` from preflight and a blocked release (exit 1) from the gate. The [first-run tutorial](docs/recording.md) covers the stale fixture, correction and your own recorder. Return to the repository root with `cd ..` before running the remaining examples.
+
+## Compare recorded refunds
+
+```bash
 evalu8 gate examples/refunds/policy.json examples/refunds/baseline.jsonl examples/refunds/corrected.jsonl artifacts/allowed
 ```
 
