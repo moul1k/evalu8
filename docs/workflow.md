@@ -1,5 +1,7 @@
 # How Evalu8 measures and improves an agent
 
+For the research behind each stage, read [the evidence and design review](research.md). The [release tutorial](release-checks.md) demonstrates the independent release gate and two-panel review workflow.
+
 Start with a decision you would change based on the results. For a refund agent, the decision might be whether to ship a new instruction that says to verify settlement before promising success. Three independent questions follow.
 
 1. Did the agent say the refund was processed?
@@ -62,7 +64,7 @@ The diagram describes the improvement experiment. For saved agent outputs, stop 
 | Coverage | Binary judge decisions divided by resolved reference cells. Keep unresolved human cases separate. |
 | Agreement | Reviewers making the same decision on the same task. Agreement alone cannot establish that the question matters. |
 | Candidate change | Show each paired fix and regression by criterion, task group and trial. Preserve absolute counts. |
-| Question coverage, proposed | Among independent overall human failures, what fraction triggered at least one rubric failure? Review every missed defect. |
+| Question coverage | Among independent overall human failures, what fraction triggered at least one human-rated criterion failure? Use `evalu8 gaps report` to inspect unresolved cases and possible omissions. |
 
 For an initial review, use `evalu8 prepare`, give reviewers separate copies of the review page, and collect their JSON exports. Put only submissions for that exact dataset and rubric in one directory. Add the judge submission and run `evalu8 compare cases.jsonl rubric.json submissions artifacts/comparison`. Do not combine submissions from different rubric versions. Keep independent human labels distinct from synthetic controls.
 
@@ -80,6 +82,8 @@ Freeze one agent version, one judge configuration and a pool of fresh scenario g
 Keep candidate generation budgets equal. Randomize review order and hide the arm from annotators. Measure verified completion, critical regressions, review time, latency and cost per successful task. Compare B versus D to estimate the added value of judge calibration. Use independent outcomes for all four arms, never each arm's own evolving judge. This study is proposed. The inventory demo only tests the mechanics of one paired change.
 
 ## Implementation map
+
+- [Release checks](../src/evalu8/release.py) compare paired attempts against the same recorded policy. [Review analysis](../src/evalu8/gaps.py) distinguishes potential omissions, disputed votes and judge errors. These commands run separately from the instruction experiment.
 
 - [Evalu8 API](../src/evalu8/__init__.py) and [CLI](../src/evalu8/cli.py) expose the shared interfaces.
 - [Pinned evaluator engine](https://github.com/moul1k/agent-evaluator-kit/tree/6b6a270c805cd104e6f239b2734bffb5de6c2230/src/agent_eval) supplies capture, rubrics, review, audits, fixed-rubric experiments and reporting.

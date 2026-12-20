@@ -1,6 +1,8 @@
 # Evalu8
 
-Evalu8 evaluates agent runs, checks whether judges catch known mistakes, and tests proposed changes to agent instructions. Use it on saved outputs from any framework or connect a running agent. Meeting extraction is one [worked example](docs/meeting-agent.md).
+Evalu8 checks whether a change to an agent is safe to release under your policy. It compares recorded outcomes and tool calls, helps reviewers find missing rubric questions, and tests proposed Markdown instruction changes.
+
+[Release tutorial](docs/release-checks.md) · [Research and architecture decisions](docs/research.md) · [Product pilot](docs/product-pilot.md)
 
 [Workflow and improvement priorities](docs/workflow.md) · [Feedback loop and adapters](docs/feedback.md) · [Inventory example](src/evalu8/inventory.py)
 
@@ -11,6 +13,20 @@ Use Python 3.11 or newer and Git. From the repository root, activate a virtual e
 ```bash
 python -m pip install -e ".[dev]"
 python -m pytest -q
+evalu8 gate examples/refunds/policy.json examples/refunds/baseline.jsonl examples/refunds/corrected.jsonl artifacts/allowed
+```
+
+The first check should pass. Now replace the corrected agent with a candidate that improves the average but refunds an order before authorization.
+
+```bash
+evalu8 gate examples/refunds/policy.json examples/refunds/baseline.jsonl examples/refunds/candidate.jsonl artifacts/blocked
+```
+
+**Expected result — exit 1.** Inspect `artifacts/blocked/summary.md` for the exact regression. The example uses synthetic, offline data. The [tutorial](docs/release-checks.md) shows how to connect your own runs and use `evalu8 gaps` to separate possible rubric omissions from judge mistakes.
+
+## Audit a judge and test a skill
+
+```bash
 evalu8 demo artifacts/audit
 evalu8 feedback demo artifacts/stock
 ```
@@ -73,4 +89,4 @@ Use `acapture` for asynchronous agents and `RoutedEvaluator` for different check
 
 General evaluation supports multiple criteria and arbitrary JSON outputs. The feedback experiment currently targets one criterion, one marked Markdown file and tasks with canonical JSON answers. Open-ended tasks need separate human evaluation. The scripted examples demonstrate execution and safeguards. They do not measure frontier model quality.
 
-Keep artifacts local. They can include raw inputs, traces, judgments, reference answers and full instruction files. Use trusted adapters and isolated test systems for actions with side effects. The original `meeting-eval` command remains available from an editable checkout.
+Keep artifacts local. They can include raw inputs, traces, judgments, reference answers and full instruction files. Use trusted adapters and isolated test systems for actions with side effects. The original [meeting workflow](docs/meeting-agent.md) remains available from an editable checkout.
