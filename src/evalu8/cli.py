@@ -84,6 +84,9 @@ def run_cycle(
     timeout: int = typer.Option(45, min=1, max=300),
     trials: int = typer.Option(1, min=1, max=10),
     max_calls: int = typer.Option(100, min=1),
+    snapshot: Path | None = None,
+    expected_hash: str | None = None,
+    cross_grade: bool = False,
 ):
     """Run four trusted JSON adapters. Use absolute script paths."""
     try:
@@ -127,6 +130,9 @@ def run_cycle(
             configuration={**commands, "timeout": timeout},
             trials=trials,
             max_calls=max_calls,
+            snapshot=snapshot,
+            expected_hash=expected_hash,
+            cross_grade=cross_grade,
         )
     except (ValidationError, OSError, ValueError, KeyError, TypeError) as exc:
         raise typer.BadParameter(

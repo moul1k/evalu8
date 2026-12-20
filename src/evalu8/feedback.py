@@ -13,6 +13,10 @@ from agent_eval.skill_loop import Control, Plan, experiment
 from agent_eval.skill_patch import Proposal, read_target, revised, section, sha
 from pydantic import Field, model_validator
 
+from .cross_grade import cross_grade as replay
+from .dataset import _normalized
+from .snapshots import verify_dataset
+
 
 class FeedbackPlan(Plan):
     """Only discovery rows may be disclosed to the rubric editor."""
@@ -90,11 +94,43 @@ def _check_revision(old, new):
             raise ValueError("invalid criterion text")
 
 
-def _history(rows):
-    return {digest({key: getattr(row, key)}) for row in rows for key in ("input", "group_id")}
+def _history(rows, families):
+    keys = {digest({key: getattr(row, key)}) for row in rows for key in ("input", "group_id")}
+    keys.update(digest({"normalized": _normalized(row.input)}) for row in rows)
+    keys.update(digest({"family": families[row.id]}) for row in rows if row.id in families)
+    return keys
 
 
-def _resume(folder, plan):
+def _lineage(plan, snapshot):
+    members = {m.id: m for m in snapshot.members} if snapshot else {}
+    families, roles = {}, {}
+    parts = {
+        "editor": [c.case for c in plan.discovery],
+        "reserved": [c.case for c in plan.controls],
+        "development": [t for t in plan.tasks if t.split == "development"],
+        "test": [t for t in plan.tasks if t.split == "test"],
+    }
+    for role, rows in parts.items():
+        for row in rows:
+            if snapshot:
+                m = members.get(row.id)
+                if (
+                    not m
+                    or row.group_id != m.group_id
+                    or digest(row.input) != m.input_hash
+                    or row.split != m.split
+                ):
+                    raise ValueError("feedback task does not match the frozen dataset")
+                if role in ("reserved", "test") and m.previously_seen:
+                    raise ValueError("supply fresh controls and test families")
+                families[row.id] = m.family
+            for key in _history([row], families):
+                if roles.setdefault(key, role) != role:
+                    raise ValueError("an incident family crosses feedback roles")
+    return families
+
+
+def _resume(folder, plan, families):
     manifest = json.loads((folder / "manifest.json").read_bytes())
     name = manifest["skill"]
     if Path(name).name != name:
@@ -110,7 +146,9 @@ def _resume(folder, plan):
         raise ValueError("pair is inconsistent with its manifest or task")
     previous = set(manifest["seen"])
     held_out = [c.case for c in plan.controls] + [t for t in plan.tasks if t.split == "test"]
-    if previous & _history(held_out):
+    if manifest.get("dataset_hash") and not families:
+        raise ValueError("supply a dataset for this versioned feedback chain")
+    if previous & _history(held_out, families):
         raise ValueError("supply fresh reserved controls and test groups for the next cycle")
     plan.rubric = rubric
     return target, previous
@@ -128,18 +166,27 @@ def cycle(
     configuration: dict,
     trials: int = 1,
     max_calls: int = 100,
+    snapshot: Path | None = None,
+    expected_hash: str | None = None,
+    cross_grade: bool = False,
 ) -> dict:
     """Use trusted callables. Nothing in a task or a proposal selects an executable or path."""
     plan = FeedbackPlan.model_validate(plan.model_dump())
     target = Path(target)
+    if expected_hash is not None and snapshot is None:
+        raise ValueError("a pinned digest requires a dataset")
+    version = verify_dataset(snapshot, expected_hash) if snapshot else None
+    families = _lineage(plan, version)
     history = set()
     if target.is_dir():
-        target, history = _resume(target, plan)
-    history.update(_history([c.case for c in plan.discovery + plan.controls] + plan.tasks))
+        target, history = _resume(target, plan, families)
+    history.update(
+        _history([c.case for c in plan.discovery + plan.controls] + plan.tasks, families)
+    )
     original = read_target(target)
     section(original)
     n, k = len(plan.discovery), len(plan.controls)
-    limit = 2 * (n + k) + 4 * len(plan.tasks) * trials + 2
+    limit = 2 * (n + k) + (6 if cross_grade else 4) * len(plan.tasks) * trials + 2
     if not 1 <= trials <= 10 or limit > max_calls:
         raise ValueError("invalid trials or insufficient max_calls for worst case")
     output.mkdir(parents=True, exist_ok=False)
@@ -150,6 +197,8 @@ def cycle(
         "calls": 0,
         "call_limit": limit,
         "plan_hash": digest(plan.model_dump()),
+        "dataset_hash": version.fingerprint if version else None,
+        "cross_grade_requested": cross_grade,
         "config_hash": digest(configuration),
         "original_hash": sha(original),
         "rubric_before": digest(old.model_dump()),
@@ -229,6 +278,11 @@ def cycle(
         )
         if skill["baseline_sha256"] != info["original_hash"]:
             info.update(decision="blocked", reason="baseline changed")
+        if cross_grade and info["decision"] == "review":
+            if info["rubric_changed"]:
+                info["cross_grade"] = replay(output / "skill", plan, frozen, judge, config, info)
+            else:
+                info["cross_grade"] = {"skipped": "identical rubric"}
 
     try:
         evaluate()
@@ -276,6 +330,7 @@ def export_pair(run_dir: Path, destination: Path) -> None:
                 "skill_sha256": sha(candidate),
                 "rubric_hash": result["rubric_frozen"],
                 "plan_hash": result["plan_hash"],
+                "dataset_hash": result.get("dataset_hash"),
                 "configuration_hash": result["config_hash"],
                 "seen": result["seen"],
             },

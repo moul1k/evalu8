@@ -37,7 +37,7 @@ def _problem(exc):
     raise typer.BadParameter(message) from None
 
 
-def init(output: Path):
+def init(output: Path, *, demo: bool = False):
     """Create an offline scheduling example in a new directory."""
     template = files("evalu8").joinpath("starter.py").read_text(encoding="utf-8")
     policy = Policy.model_validate(
@@ -75,6 +75,39 @@ def init(output: Path):
         (output / ".gitignore").write_text("artifacts/\n*.jsonl\n.env\n", encoding="utf-8")
     except OSError as exc:
         _problem(exc)
+    if demo:
+        from .comparison import compare_runs
+        from .reports import write_report
+        from .runs import RunError, run_suite
+        from .snapshots import build_dataset
+        from .starter import make_session
+
+        folder = output / "artifacts" / "demo"
+        snapshot = folder / "snapshot"
+        try:
+            build_dataset(output / "policy.json", snapshot)
+            for mode in ("baseline", "duplicate", "fixed"):
+                run_suite(
+                    snapshot,
+                    folder / mode,
+                    lambda _, mode=mode: make_session(mode),
+                    role="baseline" if mode == "baseline" else "candidate",
+                    revision=mode,
+                    environment="calendar-v1",
+                )
+            for mode, expected in (("duplicate", "block"), ("fixed", "pass")):
+                report = compare_runs(snapshot, folder / "baseline", folder / mode)
+                target = folder / f"{mode}-report"
+                write_report(report, target)
+                if report["decision"] != expected:
+                    raise RunError("Unexpected demo result. Review the local report.")
+                typer.echo(f"{mode}: {expected.upper()}  {target / 'report.html'}")
+        except RunError as exc:
+            raise typer.BadParameter(str(exc)) from None
+        except (OSError, ValueError) as exc:
+            _problem(exc)
+        typer.echo("Synthetic local demo complete. Adapt run.py and policy.json for your task.")
+        return
     typer.echo(f"Created {output}. From that directory run:")
     typer.echo("python run.py baseline artifacts/baseline.jsonl")
     typer.echo("python run.py duplicate artifacts/candidate.jsonl")

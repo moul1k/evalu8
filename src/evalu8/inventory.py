@@ -134,6 +134,7 @@ def demo(folder: Path):
         judge=Judge(),
         revise=revise,
         coach=coach,
+        cross_grade=True,
         configuration={
             "judge": {"name": "stock-v1"},
             "agent": "inventory-policy-v1",
